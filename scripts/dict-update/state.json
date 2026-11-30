@@ -1,6 +1,6 @@
 {
   "_apk": {
-    "updated": "2026-11-26",
+    "updated": "2026-11-30",
     "upstream_tag": "v65.0"
   },
   "en": {
@@ -8,11 +8,11 @@
     "updated": "2026-11-26"
   },
   "ja": {
-    "fingerprint": "d7e181983a820bd7",
-    "updated": "2026-11-26"
+    "fingerprint": "eb3dfb10254f14c1",
+    "updated": "2026-11-30"
   },
   "zh": {
-    "fingerprint": "37c9e37c40f3b378",
-    "updated": "2026-11-26"
+    "fingerprint": "15de43e4f9f83819",
+    "updated": "2026-11-30"
   }
 }
