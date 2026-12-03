@@ -33,8 +33,8 @@ public abstract class HotkeyHandler extends CommandHandler {
 	private int modeBeforeSymbols = InputMode.MODE_PREDICTIVE;
 
 
-	// Customized build: the pause between two page switches, while "Left" or "Right" is held
-	private static final long HELD_PAGE_INTERVAL_MS = 140;
+	// Customized build: the pause between two word steps, while "Left" or "Right" is held
+	private static final long HELD_PAGE_INTERVAL_MS = 90;
 	private long lastHeldPageTime = 0;
 
 
@@ -211,9 +211,12 @@ public abstract class HotkeyHandler extends CommandHandler {
 
 		lastHeldPageTime = now;
 
+		// A held "Left" / "Right" keeps moving word by word (大家 -> 打架 -> 打假 ...), it does not jump a whole page.
+		// The page changes by itself when the selection crosses the edge of the page.
 		final boolean isLeft = Key.isArrowLeft(keyCode);
 		final boolean backward = LanguageKind.isRTL(mLanguage) ? !isLeft : isLeft;
-		if (CmdSuggestionNext.scrollSuggestionsPageStep(getFinalContext(), backward) && mainView != null) {
+		CmdSuggestionNext.scrollSuggestions(getFinalContext(), backward);
+		if (mainView != null) {
 			mainView.renderDynamicKeys();
 		}
 
