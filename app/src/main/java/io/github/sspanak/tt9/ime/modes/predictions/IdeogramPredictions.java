@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -16,6 +16,7 @@ import io.github.sspanak.tt9.util.TextTools;
 
 public class IdeogramPredictions extends WordPredictions {
 	private boolean isTranscriptionFilterAllowed = false;
+	private boolean areTranscriptionsRanked = false; // Customized build: set by rankTranscriptions(), see sortSounds()
 	private String lastTypedWord = "";
 	@NonNull protected ArrayList<String> transcriptions = new ArrayList<>();
 	@NonNull protected ArrayList<String> lastTranscriptions = new ArrayList<>();
@@ -54,6 +55,7 @@ public class IdeogramPredictions extends WordPredictions {
 	protected void onDbWords(ArrayList<String> dbWords, boolean isRetryAllowed) {
 		lastTranscriptions = new ArrayList<>(transcriptions); // backup in case of auto-accept, so that we can still find previous transcriptions
 		transcriptions = onlyExactMatches ? reduceFuzzyMatches(dbWords, SettingsStore.SUGGESTIONS_MAX) : dbWords;
+		areTranscriptionsRanked = false;
 		words = new ArrayList<>(transcriptions);
 		areThereDbWords = !words.isEmpty();
 		if (!areThereDbWords) {
@@ -183,17 +185,7 @@ public class IdeogramPredictions extends WordPredictions {
 			return;
 		}
 
-		HashSet<String> uniqueTranscriptions = new HashSet<>();
-
-		for (int i = 0; i < transcriptions.size(); i++) {
-			uniqueTranscriptions.add(stripNativeWord(transcriptions.get((i))));
-		}
-
-		// Customized build: the sounds that fit the pressed keys exactly (e.g. "DA", "FA" for 3-2) come first,
-		// then the longer ones that only begin with them (e.g. "DAI", "FAN").
-		ArrayList<String> transcriptionList = new ArrayList<>(uniqueTranscriptions);
-		Collections.sort(transcriptionList, (a, b) -> a.length() != b.length() ? Integer.compare(a.length(), b.length()) : a.compareTo(b));
-		words = transcriptionList;
+		words = sortSounds();
 	}
 
 
@@ -262,13 +254,30 @@ public class IdeogramPredictions extends WordPredictions {
 	 */
 	@NonNull
 	public ArrayList<String> getSoundList() {
-		final HashSet<String> unique = new HashSet<>();
+		return sortSounds();
+	}
+
+
+	/**
+	 * Customized build: the different sounds of the current words. The ones that fit the pressed keys exactly
+	 * (e.g. "DA", "FA" for 3-2) come first, then the longer ones that only begin with them (e.g. "DAI", "FAN").
+	 * When the words have been ranked (Chinese Pinyin), the sounds of the better words come first inside
+	 * each length, so the whole readings stay before the initials such as "CS". Otherwise it is alphabetical.
+	 */
+	@NonNull
+	private ArrayList<String> sortSounds() {
+		final LinkedHashSet<String> unique = new LinkedHashSet<>();
 		for (String entry : transcriptions) {
 			unique.add(stripNativeWord(entry));
 		}
 
 		final ArrayList<String> list = new ArrayList<>(unique);
-		Collections.sort(list, (a, b) -> a.length() != b.length() ? Integer.compare(a.length(), b.length()) : a.compareTo(b));
+		if (areTranscriptionsRanked) {
+			Collections.sort(list, (a, b) -> Integer.compare(a.length(), b.length())); // stable: keeps the rank order
+		} else {
+			Collections.sort(list, (a, b) -> a.length() != b.length() ? Integer.compare(a.length(), b.length()) : a.compareTo(b));
+		}
+
 		return list;
 	}
 
@@ -327,6 +336,7 @@ public class IdeogramPredictions extends WordPredictions {
 		if (ranked.size() == transcriptions.size()) {
 			transcriptions = ranked;
 			words = new ArrayList<>(ranked);
+			areTranscriptionsRanked = true;
 		}
 	}
 

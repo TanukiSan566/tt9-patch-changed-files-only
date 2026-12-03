@@ -308,6 +308,7 @@ public class SuggestionsBar {
 	public void setSoundRow(@Nullable List<String> sounds, int selected) {
 		if (pinyinBar != null) {
 			pinyinBar.set(sounds, selected);
+			updatePageArrows(); // the arrows have just been shown, so they must get their page numbers now
 		}
 	}
 

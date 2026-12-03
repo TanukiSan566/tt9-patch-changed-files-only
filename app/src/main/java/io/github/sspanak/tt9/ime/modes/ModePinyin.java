@@ -132,11 +132,16 @@ public class ModePinyin extends ModeIdeograms {
 	 * See PinyinRanker. Only for Chinese Pinyin, because Japanese and Bopomofo share this class.
 	 */
 	private void rankChineseWords(@NonNull IdeogramPredictions ideogramPredictions) {
-		if (!LanguageKind.isChinesePinyin(language) || !digitSequence.matches("[2-9]+")) {
+		// "1" is the syllable separator. It is not a letter of the reading, so it does not count.
+		if (!LanguageKind.isChinesePinyin(language) || !digitSequence.matches("[1-9]+")) {
 			return;
 		}
 
-		final int typedKeys = digitSequence.length();
+		final int typedKeys = digitSequence.replace("1", "").length();
+		if (typedKeys == 0) {
+			return;
+		}
+
 		ideogramPredictions.rankTranscriptions(entries -> PinyinRanker.rank(entries, typedKeys));
 	}
 

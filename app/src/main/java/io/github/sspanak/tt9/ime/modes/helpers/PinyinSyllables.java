@@ -1,6 +1,7 @@
 package io.github.sspanak.tt9.ime.modes.helpers;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -181,6 +182,48 @@ public class PinyinSyllables {
 	@NonNull
 	public static HashSet<Integer> getPossibleSyllableCounts(@NonNull String transcription) {
 		return getSyllableCounts(transcription.toUpperCase(Locale.ROOT));
+	}
+
+
+	/**
+	 * Customized build: cuts the transcription into exactly "count" syllables, preferring the longer syllable at
+	 * every step ("LIANGHUA" -> LIANG + HUA, not LI + ANG + HUA). Used to find where the typed keys end in a word.
+	 *
+	 * @return the positions, at which a syllable ends, e.g. [5, 8] for "LIANGHUA"; null when there is no such cut
+	 */
+	@Nullable
+	public static ArrayList<Integer> getSyllableEnds(@NonNull String transcription, int count) {
+		final String text = transcription.toUpperCase(Locale.ROOT);
+		final ArrayList<Integer> ends = new ArrayList<>();
+		final HashSet<Integer> dead = new HashSet<>();
+		return cutSyllables(text, 0, count, ends, dead) ? ends : null;
+	}
+
+
+	private static boolean cutSyllables(@NonNull String text, int start, int left, @NonNull ArrayList<Integer> ends, @NonNull HashSet<Integer> dead) {
+		if (start == text.length()) {
+			return left == 0;
+		}
+
+		final int key = start * 100 + left;
+		if (left <= 0 || dead.contains(key)) {
+			return false;
+		}
+
+		for (int end = Math.min(text.length(), start + MAX_SYLLABLE_LENGTH); end > start; end--) {
+			if (!SYLLABLES.contains(text.substring(start, end))) {
+				continue;
+			}
+
+			ends.add(end);
+			if (cutSyllables(text, end, left - 1, ends, dead)) {
+				return true;
+			}
+			ends.remove(ends.size() - 1);
+		}
+
+		dead.add(key);
+		return false;
 	}
 
 
