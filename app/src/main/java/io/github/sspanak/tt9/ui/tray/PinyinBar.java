@@ -34,6 +34,12 @@ public class PinyinBar {
 	@Nullable private final RecyclerView wordList;
 	private boolean arrowsVisible = false;
 
+	// Customized build: the page numbers shown on the arrows. 0 means "unknown", then the plain triangles are shown.
+	private int pageCurrent = 0;
+	private int pageTotal = 0;
+	@Nullable private CharSequence defaultLeftText = null;
+	@Nullable private CharSequence defaultRightText = null;
+
 
 	public PinyinBar(@NonNull SettingsStore settings, @NonNull View root) {
 		this.settings = settings;
@@ -41,6 +47,8 @@ public class PinyinBar {
 		arrowLeft = root.findViewById(R.id.suggestions_arrow_left);
 		arrowRight = root.findViewById(R.id.suggestions_arrow_right);
 		wordList = root.findViewById(R.id.suggestions_bar);
+		defaultLeftText = arrowLeft != null ? arrowLeft.getText() : null;
+		defaultRightText = arrowRight != null ? arrowRight.getText() : null;
 
 		if (view != null) {
 			view.setLayoutManager(new LinearLayoutManager(view.getContext(), RecyclerView.HORIZONTAL, false));
@@ -101,12 +109,8 @@ public class PinyinBar {
 	 */
 	private void showArrows(boolean visible) {
 		arrowsVisible = visible;
-
-		if (wordList != null) {
-			final int side = visible ? Math.round(28 * wordList.getResources().getDisplayMetrics().density) : 0;
-			wordList.setClipToPadding(true);
-			wordList.setPadding(side, wordList.getPaddingTop(), side, wordList.getPaddingBottom());
-		}
+		updateArrowTexts();
+		updateWordListPadding();
 
 		for (TextView arrow : new TextView[] { arrowLeft, arrowRight }) {
 			if (arrow != null) {
@@ -116,6 +120,70 @@ public class PinyinBar {
 				arrow.setVisibility(visible ? View.VISIBLE : View.GONE);
 			}
 		}
+	}
+
+
+	/**
+	 * Customized build: the arrows show the pages: "←1" "→2" on the first page, "←2" "→3" on the second one.
+	 * The right one wraps to "→1" on the last page, because that is where the next step goes.
+	 *
+	 * @param current the number of the current page, starting from 1. 0 or less shows the plain triangles.
+	 * @param total   how many pages there are
+	 */
+	public void setPages(int current, int total) {
+		if (current == pageCurrent && total == pageTotal) {
+			return;
+		}
+
+		pageCurrent = current;
+		pageTotal = total;
+		updateArrowTexts();
+		updateWordListPadding();
+	}
+
+
+	private void updateArrowTexts() {
+		if (pageCurrent > 0 && pageTotal > 0) {
+			final int next = pageCurrent + 1 > pageTotal ? 1 : pageCurrent + 1;
+			if (arrowLeft != null) arrowLeft.setText("\u2190" + pageCurrent);
+			if (arrowRight != null) arrowRight.setText("\u2192" + next);
+		} else {
+			if (arrowLeft != null && defaultLeftText != null) arrowLeft.setText(defaultLeftText);
+			if (arrowRight != null && defaultRightText != null) arrowRight.setText(defaultRightText);
+		}
+	}
+
+
+	/**
+	 * The arrows take their own space, wide enough for the page numbers, so the words are always fully visible between them.
+	 */
+	private void updateWordListPadding() {
+		if (wordList == null) {
+			return;
+		}
+
+		final float density = wordList.getResources().getDisplayMetrics().density;
+		int side = 0;
+
+		if (arrowsVisible) {
+			float widest = 0;
+			for (TextView arrow : new TextView[] { arrowLeft, arrowRight }) {
+				if (arrow != null) {
+					widest = Math.max(widest, arrow.getPaint().measureText(arrow.getText().toString()));
+				}
+			}
+
+			side = Math.max(Math.round(28 * density), Math.round(widest + 8 * density));
+		}
+
+		for (TextView arrow : new TextView[] { arrowLeft, arrowRight }) {
+			if (arrow != null && side > 0) {
+				arrow.setMinWidth(side);
+			}
+		}
+
+		wordList.setClipToPadding(true);
+		wordList.setPadding(side, wordList.getPaddingTop(), side, wordList.getPaddingBottom());
 	}
 
 

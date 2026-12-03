@@ -174,6 +174,17 @@ public class PinyinSyllables {
 
 
 	/**
+	 * Customized build: the public version of getSyllableCounts(), used for ranking the words. Returns all the
+	 * numbers of syllables the transcription can be cut into, for example "LIAN" -> [1, 2] (LIAN or LI + AN),
+	 * "LIANGHUA" -> [2]. The set is empty when the text is not made of whole syllables (e.g. the initials "ZJL").
+	 */
+	@NonNull
+	public static HashSet<Integer> getPossibleSyllableCounts(@NonNull String transcription) {
+		return getSyllableCounts(transcription.toUpperCase(Locale.ROOT));
+	}
+
+
+	/**
 	 * All the possible numbers of syllables the given text can be split into. For example:
 	 * "XIAN" -> [2] (XI + AN), "AN" -> [1, ...]. Returns an empty set when the text is not made of syllables.
 	 */

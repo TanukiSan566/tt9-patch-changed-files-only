@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 import io.github.sspanak.tt9.db.DataStore;
 import io.github.sspanak.tt9.languages.Language;
@@ -309,6 +310,23 @@ public class IdeogramPredictions extends WordPredictions {
 		if (!kept.isEmpty()) {
 			transcriptions = kept;
 			words = new ArrayList<>(kept);
+		}
+	}
+
+
+	/**
+	 * Customized build: puts the transcribed words in a new order. The ranker gets the entries with their
+	 * transcriptions in front, e.g. "NIMEN你们", and must return the same entries, only reordered.
+	 */
+	public void rankTranscriptions(@NonNull UnaryOperator<ArrayList<String>> ranker) {
+		if (!areThereDbWords || transcriptions.size() < 2) {
+			return;
+		}
+
+		final ArrayList<String> ranked = ranker.apply(new ArrayList<>(transcriptions));
+		if (ranked.size() == transcriptions.size()) {
+			transcriptions = ranked;
+			words = new ArrayList<>(ranked);
 		}
 	}
 

@@ -174,6 +174,13 @@ abstract class KeyPadHandler extends UiHandler {
 			}
 		}
 
+		// Customized build: a held key keeps sending DOWN events. Let the handlers use them, for example to switch
+		// the pages of the suggestions continuously. The release of the key must not repeat the short press then.
+		if (event.getRepeatCount() > 0 && onKeyHeldRepeat(keyCode, event.getRepeatCount())) {
+			ignoreNextKeyUp = keyCode;
+			return true;
+		}
+
 		// start tracking key hold
 		if (Key.isNumber(keyCode)) {
 			event.startTracking();
@@ -316,6 +323,15 @@ abstract class KeyPadHandler extends UiHandler {
 			|| handleHotkey(keyCode, false, keyRepeatCounter > 0, false)
 			|| Key.isPoundOrStar(keyCode) && onText(String.valueOf((char) event.getUnicodeChar()), false)
 			|| super.onKeyUp(keyCode, event); // let the system handle the keys we don't care about (usually, the touch "buttons")
+	}
+
+
+	/**
+	 * Customized build: called for every repeated DOWN event of a key that is being held. Return true to consume
+	 * it. Overridden in HotkeyHandler.
+	 */
+	protected boolean onKeyHeldRepeat(int keyCode, int repeatCount) {
+		return false;
 	}
 
 

@@ -167,6 +167,21 @@ public class SuggestionOps {
 	}
 
 
+	public boolean scrollPageFirst() {
+		return suggestionBar != null && suggestionBar.scrollToSuggestionPageFirst();
+	}
+
+
+	public boolean scrollPageLast() {
+		return suggestionBar != null && suggestionBar.scrollToSuggestionPageLast();
+	}
+
+
+	public boolean scrollPageStep(int direction) {
+		return suggestionBar != null && suggestionBar.scrollToSuggestionPageStep(direction);
+	}
+
+
 	public void flashArrow(boolean left) {
 		if (suggestionBar != null) {
 			suggestionBar.flashArrow(left);

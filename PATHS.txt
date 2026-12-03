@@ -1,0 +1,38 @@
+以下のファイルは、リポジトリ内のパス(tt9-patch-changed-files-only/ からの相対パス)のまま入っています。
+リポジトリのルートに展開して上書きし、そのまま push すれば GitHub Actions でビルドできます。
+
+app/src/main/java/io/github/sspanak/tt9/commands/CmdSuggestionNext.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/commands/CmdSuggestionNext.java
+    内容: 先頭/最終/1ページ送りのコマンドを追加
+app/src/main/java/io/github/sspanak/tt9/ime/HotkeyHandler.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/HotkeyHandler.java
+    内容: 上下長押し=先頭/最終ページ、左右長押しの処理
+app/src/main/java/io/github/sspanak/tt9/ime/KeyPadHandler.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/KeyPadHandler.java
+    内容: 長押し中のリピートイベントをハンドラへ渡す
+app/src/main/java/io/github/sspanak/tt9/ime/helpers/SuggestionOps.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/helpers/SuggestionOps.java
+    内容: ページ移動の中継メソッドを追加
+app/src/main/java/io/github/sspanak/tt9/ime/modes/ModePinyin.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/modes/ModePinyin.java
+    内容: 並び替えの呼び出し(中国語ピンインのみ)
+app/src/main/java/io/github/sspanak/tt9/ime/modes/helpers/PinyinRanker.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/modes/helpers/PinyinRanker.java
+    内容: (新規) 候補の並び替えロジック
+app/src/main/java/io/github/sspanak/tt9/ime/modes/helpers/PinyinSyllables.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/modes/helpers/PinyinSyllables.java
+    内容: 音節数を調べる公開メソッドを追加
+app/src/main/java/io/github/sspanak/tt9/ime/modes/predictions/IdeogramPredictions.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ime/modes/predictions/IdeogramPredictions.java
+    内容: 並び替えフック rankTranscriptions() を追加
+app/src/main/java/io/github/sspanak/tt9/ui/tray/PinyinBar.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ui/tray/PinyinBar.java
+    内容: 矢印に「←1」「→2」を表示
+app/src/main/java/io/github/sspanak/tt9/ui/tray/SuggestionsBar.java
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/java/io/github/sspanak/tt9/ui/tray/SuggestionsBar.java
+    内容: ページ数/現在ページ、先頭・最終・1ページ送り
+app/src/main/res/layout/panel_small_status_bar.xml
+    絶対パス: /home/claude/tt9/tt9-patch-changed-files-only/app/src/main/res/layout/panel_small_status_bar.xml
+    内容: 矢印の幅を文字数に合わせて可変に
+
+リポジトリのルート(絶対パス): /home/claude/tt9/tt9-patch-changed-files-only

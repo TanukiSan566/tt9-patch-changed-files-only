@@ -81,6 +81,44 @@ public class CmdSuggestionNext implements Command {
 	}
 
 
+	/**
+	 * Customized build: a long "Up". Jumps to the first page of suggestions.
+	 */
+	public static void scrollSuggestionsFirstPage(@NonNull TraditionalT9 tt9) {
+		tt9.getSuggestionOps().cancelDelayedAccept();
+		tt9.getSuggestionOps().flashArrow(true);
+		tt9.getSuggestionOps().scrollPageFirst();
+		applyCurrentSuggestion(tt9);
+	}
+
+
+	/**
+	 * Customized build: a long "Down". Jumps to the last page of suggestions.
+	 */
+	public static void scrollSuggestionsLastPage(@NonNull TraditionalT9 tt9) {
+		tt9.getSuggestionOps().cancelDelayedAccept();
+		tt9.getSuggestionOps().flashArrow(false);
+		tt9.getSuggestionOps().scrollPageLast();
+		applyCurrentSuggestion(tt9);
+	}
+
+
+	/**
+	 * Customized build: a held "Left" or "Right". Switches to the previous or the next page of suggestions.
+	 * @return false, when we are already on the first / the last page and nothing has changed.
+	 */
+	public static boolean scrollSuggestionsPageStep(@NonNull TraditionalT9 tt9, boolean backward) {
+		tt9.getSuggestionOps().cancelDelayedAccept();
+		if (!tt9.getSuggestionOps().scrollPageStep(backward ? -1 : 1)) {
+			return false;
+		}
+
+		tt9.getSuggestionOps().flashArrow(backward);
+		applyCurrentSuggestion(tt9);
+		return true;
+	}
+
+
 	private static void applyCurrentSuggestion(@NonNull TraditionalT9 tt9) {
 		tt9.getInputMode().setWordStem(tt9.getSuggestionOps().getCurrent(), true);
 		if (InputModeKind.isRecomposing(tt9.getInputMode())) {

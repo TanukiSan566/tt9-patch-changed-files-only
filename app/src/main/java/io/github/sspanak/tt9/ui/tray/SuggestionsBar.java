@@ -424,6 +424,8 @@ public class SuggestionsBar {
 		if (isVisible && selectedIndex > 0) {
 			mView.scrollToPosition(selectedIndex);
 		}
+
+		updatePageArrows();
 	}
 
 
@@ -527,6 +529,123 @@ public class SuggestionsBar {
 	}
 
 
+	/**
+	 * Customized build: the index of the first suggestion. The "stem" row, when there is one, is not a suggestion.
+	 */
+	private int getFirstIndex() {
+		return containsStem() ? 1 : 0;
+	}
+
+
+	/**
+	 * Customized build: how many pages of SUGGESTIONS_PAGE_SIZE suggestions there are, including the ones
+	 * that are still hidden behind the "(...)" item.
+	 */
+	public int getPageCount() {
+		final int total = suggestions == null ? 0 : suggestions.size();
+		return Math.max(1, (total + SUGGESTIONS_PAGE_SIZE - 1) / SUGGESTIONS_PAGE_SIZE);
+	}
+
+
+	/**
+	 * Customized build: the number of the page of the selected suggestion, starting from 1.
+	 */
+	public int getCurrentPage() {
+		final int page = Math.max(0, selectedIndex - getFirstIndex()) / SUGGESTIONS_PAGE_SIZE + 1;
+		return Math.min(page, getPageCount());
+	}
+
+
+	/**
+	 * Customized build: shows the page numbers on the arrows next to the words: "←1" "→2" on the first page,
+	 * "←2" "→3" on the second page, and so on.
+	 */
+	private void updatePageArrows() {
+		if (pinyinBar != null) {
+			pinyinBar.setPages(visibleSuggestions.isEmpty() ? 0 : getCurrentPage(), getPageCount());
+		}
+	}
+
+
+	/**
+	 * Customized build: when the list is cut short and ends with "(...)", puts the hidden suggestions into the
+	 * list, so that the last pages can be reached.
+	 */
+	private void showHiddenSuggestions() {
+		final int last = visibleSuggestions.size() - 1;
+		if (last < 0 || !visibleSuggestions.get(last).equals(SHOW_MORE_SUGGESTION)) {
+			return;
+		}
+
+		selectedIndex = last;
+		if (appendHiddenSuggestionsIfNeeded(false)) {
+			render();
+		}
+	}
+
+
+	/**
+	 * Customized build: a long "Up". Goes to the first suggestion of the first page.
+	 */
+	public boolean scrollToSuggestionPageFirst() {
+		if (visibleSuggestions.size() <= 1) {
+			return false;
+		}
+
+		selectedIndex = getFirstIndex();
+		scrollToSelected();
+		return true;
+	}
+
+
+	/**
+	 * Customized build: a long "Down". Goes to the first suggestion of the last page.
+	 */
+	public boolean scrollToSuggestionPageLast() {
+		if (visibleSuggestions.size() <= 1) {
+			return false;
+		}
+
+		showHiddenSuggestions();
+
+		final int first = getFirstIndex();
+		final int pages = Math.max(1, (visibleSuggestions.size() - first + SUGGESTIONS_PAGE_SIZE - 1) / SUGGESTIONS_PAGE_SIZE);
+		selectedIndex = Math.min(first + (pages - 1) * SUGGESTIONS_PAGE_SIZE, visibleSuggestions.size() - 1);
+		scrollToSelected();
+		return true;
+	}
+
+
+	/**
+	 * Customized build: a held "Left" or "Right". Goes to the first suggestion of the previous (-1) or the
+	 * next (+1) page. It stops at the first and the last page and does not wrap around, so the user can hold
+	 * the key until the end without going round in circles.
+	 *
+	 * @return false, when there is no such page
+	 */
+	public boolean scrollToSuggestionPageStep(int direction) {
+		if (visibleSuggestions.size() <= 1 || direction == 0) {
+			return false;
+		}
+
+		final int first = getFirstIndex();
+		final int page = Math.max(0, selectedIndex - first) / SUGGESTIONS_PAGE_SIZE;
+		final int newPage = page + (direction > 0 ? 1 : -1);
+		if (newPage < 0 || newPage >= getPageCount()) {
+			return false;
+		}
+
+		final int target = first + newPage * SUGGESTIONS_PAGE_SIZE;
+		if (target >= visibleSuggestions.size() - 1) {
+			showHiddenSuggestions();
+		}
+
+		selectedIndex = Math.min(target, visibleSuggestions.size() - 1);
+		scrollToSelected();
+		return true;
+	}
+
+
 	private void calculateScrollIndex(int increment) {
 		if (visibleSuggestions.isEmpty()) {
 			selectedIndex = 0;
@@ -550,6 +669,7 @@ public class SuggestionsBar {
 		}
 
 		mSuggestionsAdapter.setSelection(selectedIndex);
+		updatePageArrows();
 
 		if (settings.getSuggestionScrollingDelay() > 0) {
 			displayHandler.removeCallbacksAndMessages(null);

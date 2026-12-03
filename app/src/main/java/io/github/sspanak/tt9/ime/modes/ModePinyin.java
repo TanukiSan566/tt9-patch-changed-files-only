@@ -11,6 +11,7 @@ import java.util.Locale;
 
 import io.github.sspanak.tt9.hacks.InputType;
 import io.github.sspanak.tt9.ime.helpers.TextField;
+import io.github.sspanak.tt9.ime.modes.helpers.PinyinRanker;
 import io.github.sspanak.tt9.ime.modes.helpers.PinyinSyllables;
 import io.github.sspanak.tt9.ime.modes.predictions.IdeogramPredictions;
 import io.github.sspanak.tt9.languages.Language;
@@ -117,12 +118,26 @@ public class ModePinyin extends ModeIdeograms {
 
 	@Override
 	protected void filterPredictions(@NonNull IdeogramPredictions ideogramPredictions) {
-		if (syllableBreaks == null || syllableBreaks.isEmpty()) {
+		if (syllableBreaks != null && !syllableBreaks.isEmpty()) {
+			final ArrayList<Integer> breaks = new ArrayList<>(syllableBreaks);
+			ideogramPredictions.filterTranscriptions(word -> PinyinSyllables.matches(word, breaks));
+		}
+
+		rankChineseWords(ideogramPredictions);
+	}
+
+
+	/**
+	 * Customized build: exact readings first, longer syllables before shorter ones, a few preferred words on top.
+	 * See PinyinRanker. Only for Chinese Pinyin, because Japanese and Bopomofo share this class.
+	 */
+	private void rankChineseWords(@NonNull IdeogramPredictions ideogramPredictions) {
+		if (!LanguageKind.isChinesePinyin(language) || !digitSequence.matches("[2-9]+")) {
 			return;
 		}
 
-		final ArrayList<Integer> breaks = new ArrayList<>(syllableBreaks);
-		ideogramPredictions.filterTranscriptions(word -> PinyinSyllables.matches(word, breaks));
+		final int typedKeys = digitSequence.length();
+		ideogramPredictions.rankTranscriptions(entries -> PinyinRanker.rank(entries, typedKeys));
 	}
 
 

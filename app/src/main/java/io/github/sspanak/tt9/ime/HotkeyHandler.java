@@ -33,11 +33,17 @@ public abstract class HotkeyHandler extends CommandHandler {
 	private int modeBeforeSymbols = InputMode.MODE_PREDICTIVE;
 
 
+	// Customized build: the pause between two page switches, while "Left" or "Right" is held
+	private static final long HELD_PAGE_INTERVAL_MS = 140;
+	private long lastHeldPageTime = 0;
+
+
 	protected boolean isHoldHotkey(int keyCode) {
 		return
 			keyCode < 0
 			&& (
 				Key.isHotkey(settings, keyCode)
+				|| ((Key.isArrowUp(-keyCode) || Key.isArrowDown(-keyCode)) && canJumpPages())
 				|| (Key.isArrowLeft(-keyCode) && InputModeKind.isRecomposing(mInputMode))
 				|| (Key.isArrowRight(-keyCode) && InputModeKind.isRecomposing(mInputMode))
 			);
@@ -144,9 +150,85 @@ public abstract class HotkeyHandler extends CommandHandler {
 	}
 
 
+	/**
+	 * Customized build: true when the suggestions are shown and can be paged with the hold of "Up" / "Down" /
+	 * "Left" / "Right". Not while the Pinyin sound is being selected, because the keys do other things then.
+	 */
+	private boolean canJumpPages() {
+		return
+			!shouldBeOff()
+			&& !isFnPanelVisible()
+			&& !suggestionOps.isEmpty()
+			&& !mInputMode.isSelectingSound();
+	}
+
+
+	/**
+	 * Customized build: holding "Up" jumps to the first page of the suggestions, holding "Down" jumps to the last one.
+	 * It is handled even on the first page, so that the release of "Up" does not start the Pinyin selection.
+	 */
+	private boolean onHoldSuggestionPageJump(int arrowKey, boolean validateOnly) {
+		if (!canJumpPages()) {
+			return false;
+		}
+
+		if (!validateOnly) {
+			if (Key.isArrowUp(arrowKey)) {
+				CmdSuggestionNext.scrollSuggestionsFirstPage(getFinalContext());
+			} else {
+				CmdSuggestionNext.scrollSuggestionsLastPage(getFinalContext());
+			}
+
+			if (mainView != null) {
+				mainView.renderDynamicKeys();
+			}
+		}
+
+		return true;
+	}
+
+
+	/**
+	 * Customized build: while "Left" or "Right" is held, every repeated key event switches one page, but not faster
+	 * than HELD_PAGE_INTERVAL_MS. When the first or the last page is reached, the key is still consumed, so the
+	 * held key does not move the cursor of the application.
+	 */
+	@Override
+	protected boolean onKeyHeldRepeat(int keyCode, int repeatCount) {
+		if (!Key.isArrowLeft(keyCode) && !Key.isArrowRight(keyCode)) {
+			return false;
+		}
+
+		// the held "Left" / "Right" edits the letters of a recomposed word, see isHoldHotkey()
+		if (!canJumpPages() || InputModeKind.isRecomposing(mInputMode)) {
+			return false;
+		}
+
+		final long now = android.os.SystemClock.uptimeMillis();
+		if (now - lastHeldPageTime < HELD_PAGE_INTERVAL_MS) {
+			return true;
+		}
+
+		lastHeldPageTime = now;
+
+		final boolean isLeft = Key.isArrowLeft(keyCode);
+		final boolean backward = LanguageKind.isRTL(mLanguage) ? !isLeft : isLeft;
+		if (CmdSuggestionNext.scrollSuggestionsPageStep(getFinalContext(), backward) && mainView != null) {
+			mainView.renderDynamicKeys();
+		}
+
+		return true;
+	}
+
+
 	private boolean onHardcodedKey(int keyCode, boolean validateOnly) {
 		if (!validateOnly && Key.isArrow(keyCode)) {
 			mindReader.clearContext();
+		}
+
+		// Customized build: holding "Up" / "Down" jumps to the first / the last page of the suggestions
+		if ((Key.isArrowUp(-keyCode) || Key.isArrowDown(-keyCode)) && onHoldSuggestionPageJump(-keyCode, validateOnly)) {
+			return true;
 		}
 
 		if (Key.isArrowUp(keyCode) && duplicateLetter.runFromHotkey(getFinalContext(), validateOnly)) {
