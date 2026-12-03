@@ -1,18 +1,18 @@
 {
   "_apk": {
-    "updated": "2026-11-21",
-    "upstream_tag": "v64.0"
+    "updated": "2026-11-30",
+    "upstream_tag": "v65.0"
   },
   "en": {
     "fingerprint": "3919c86725c06df6",
-    "updated": "2026-11-15"
+    "updated": "2026-11-26"
   },
   "ja": {
-    "fingerprint": "d7e181983a820bd7",
-    "updated": "2026-11-15"
+    "fingerprint": "eb3dfb10254f14c1",
+    "updated": "2026-11-30"
   },
   "zh": {
-    "fingerprint": "350d31654810ec09",
-    "updated": "2026-11-21"
+    "fingerprint": "15de43e4f9f83819",
+    "updated": "2026-11-30"
   }
 }
