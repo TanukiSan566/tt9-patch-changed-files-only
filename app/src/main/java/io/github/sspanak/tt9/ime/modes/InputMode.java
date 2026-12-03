@@ -326,6 +326,8 @@ abstract public class InputMode {
 	public boolean isSelectingSound() { return false; }
 	@Nullable public ArrayList<String> getSoundRow() { return null; }
 	public int getSoundRowSelected() { return -1; }
+	/** Customized build: the selected word has changed. Returns true, when the highlighted sound has changed too. */
+	public boolean followSelectedWord(int index, @NonNull String word) { return false; }
 	public boolean enterSoundSelection() { return false; }
 	public boolean moveSound(int direction) { return false; }
 	public boolean confirmSound() { return false; }

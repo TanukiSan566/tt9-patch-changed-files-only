@@ -221,6 +221,27 @@ public class ModePinyin extends ModeIdeograms {
 	}
 
 
+	/**
+	 * Customized build: the highlighted sound follows the selected word, for example 量产 -> "liang'chan".
+	 * Not while the user is choosing a sound by hand, because then the words follow the sound.
+	 */
+	@Override
+	public boolean followSelectedWord(int index, @NonNull String word) {
+		if (selectingSound || sounds == null || sounds.isEmpty() || !(predictions instanceof IdeogramPredictions)) {
+			return false;
+		}
+
+		final String sound = ((IdeogramPredictions) predictions).getSoundOfWord(index, word);
+		final int newIdx = sound.isEmpty() ? -1 : sounds.indexOf(sound);
+		if (newIdx < 0 || newIdx == soundIdx) {
+			return false;
+		}
+
+		soundIdx = newIdx;
+		return true;
+	}
+
+
 	@Override
 	public boolean isSelectingSound() {
 		return selectingSound;

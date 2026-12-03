@@ -120,6 +120,12 @@ public class CmdSuggestionNext implements Command {
 
 
 	private static void applyCurrentSuggestion(@NonNull TraditionalT9 tt9) {
+		// Customized build: the Pinyin row follows the selected word
+		final String selectedWord = tt9.getSuggestionOps().getCurrent();
+		if (tt9.getInputMode().followSelectedWord(tt9.getSuggestionOps().getCurrentIndex(), selectedWord)) {
+			tt9.getSuggestionOps().setSoundRow(tt9.getInputMode().getSoundRow(), tt9.getInputMode().getSoundRowSelected(), tt9.getInputMode().isSelectingSound());
+		}
+
 		tt9.getInputMode().setWordStem(tt9.getSuggestionOps().getCurrent(), true);
 		if (InputModeKind.isRecomposing(tt9.getInputMode())) {
 			tt9.getAppHacks().setComposingTextPartsWithHighlightedJoining(tt9.getInputMode().getWordStem() + tt9.getSuggestionOps().getCurrent(), tt9.getInputMode().getRecomposingSuffix());

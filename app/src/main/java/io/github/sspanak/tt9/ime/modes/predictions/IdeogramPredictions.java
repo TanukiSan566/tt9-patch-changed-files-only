@@ -283,6 +283,26 @@ public class IdeogramPredictions extends WordPredictions {
 
 
 	/**
+	 * Customized build: the sound of the word at the given position of the shown words. The position is only a
+	 * hint: when it does not fit (a stem row, a filtered list), the first word that looks the same is used.
+	 */
+	@NonNull
+	public String getSoundOfWord(int index, @NonNull String word) {
+		if (index >= 0 && index < transcriptions.size() && transcriptions.get(index).endsWith(word)) {
+			return stripNativeWord(transcriptions.get(index));
+		}
+
+		for (String entry : transcriptions) {
+			if (entry.endsWith(word)) {
+				return stripNativeWord(entry);
+			}
+		}
+
+		return "";
+	}
+
+
+	/**
 	 * Customized build: displays only the words that have the given sound. Does nothing, if there are none.
 	 */
 	public void showTranscription(@NonNull String sound) {
