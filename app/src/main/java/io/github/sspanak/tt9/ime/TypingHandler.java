@@ -66,6 +66,22 @@ public abstract class TypingHandler extends KeyPadHandler {
 
 	protected void createSuggestionBar() {
 		suggestionOps = new SuggestionOps(this, settings, mainView, appHacks, inputType, textField, statusBar, this::onAcceptSuggestionsDelayed, this::onOK, () -> onOK(KeyEvent.KEYCODE_UNKNOWN));
+		suggestionOps.setOnSelectionChanged(this::onSelectedSuggestionChanged);
+	}
+
+
+	/**
+	 * Customized build: the single place that is told when the selected word has changed, by any key, held key
+	 * or page jump. The highlighted Pinyin sound follows the word: 发 -> "fa", 大 -> "da".
+	 */
+	protected void onSelectedSuggestionChanged() {
+		if (suggestionOps.isEmpty()) {
+			return;
+		}
+
+		if (mInputMode.followSelectedWord(suggestionOps.getCurrentIndex(), suggestionOps.getCurrent())) {
+			suggestionOps.setSoundRow(mInputMode.getSoundRow(), mInputMode.getSoundRowSelected(), mInputMode.isSelectingSound());
+		}
 	}
 
 

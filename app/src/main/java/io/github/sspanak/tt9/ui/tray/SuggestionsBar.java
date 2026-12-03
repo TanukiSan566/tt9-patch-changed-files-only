@@ -2,6 +2,7 @@ package io.github.sspanak.tt9.ui.tray;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
@@ -63,6 +64,18 @@ public class SuggestionsBar {
 	private final Handler displayHandler = new Handler(Looper.getMainLooper());
 	@Nullable private PinyinBar pinyinBar;
 
+	// Customized build: fixed pages. When "paged" is on (the Pinyin row is shown), the words are cut into pages
+	// that fit the width of the bar, and only one page is displayed at a time. Pages are never scrolled.
+	// pageStarts holds the index of the first word of every page.
+	private boolean paged = false;
+	private boolean pagesDirty = true;
+	private int pagesWidth = -1;
+	private int shownPage = -1;
+	@NonNull private final ArrayList<Integer> pageStarts = new ArrayList<>();
+	@NonNull private final Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+	@Nullable private Runnable onSelectionChanged;
+	private int lastLayoutWidth = -1;
+
 
 	public SuggestionsBar(@NonNull SettingsStore settings, @NonNull ResizableMainView mainView, @NonNull Runnable onItemClick, @NonNull Runnable onItemLongClick) {
 		this.onItemClick = onItemClick;
@@ -81,6 +94,17 @@ public class SuggestionsBar {
 			configureAnimation();
 			setVisible(settings.getShowSuggestions());
 			vibration = new Vibration(settings, mView);
+
+			// the width of the bar is known only after the layout, and it changes on rotation, so the pages follow it
+			mView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+				final int width = right - left;
+				if (width != lastLayoutWidth) {
+					lastLayoutWidth = width;
+					if (isPaged()) {
+						refreshPages();
+					}
+				}
+			});
 		}
 	}
 
@@ -285,7 +309,7 @@ public class SuggestionsBar {
 		setStem(newSuggestions, containsGenerated);
 
 		boolean onlySpecialChars = newSuggestions != null && !newSuggestions.isEmpty() && !(new Text(newSuggestions.get(0)).isAlphabetic());
-		addManyVisible(newSuggestions, mView == null || onlySpecialChars ? Integer.MAX_VALUE : SettingsStore.SUGGESTIONS_MAX);
+		addManyVisible(newSuggestions, mView == null || onlySpecialChars || paged ? Integer.MAX_VALUE : SettingsStore.SUGGESTIONS_MAX);
 
 		selectedIndex = Math.max(Math.min(selectedIndex, visibleSuggestions.size() - 1), 0);
 
@@ -309,6 +333,41 @@ public class SuggestionsBar {
 		if (pinyinBar != null) {
 			pinyinBar.set(sounds, selected);
 			updatePageArrows(); // the arrows have just been shown, so they must get their page numbers now
+			if (isPaged()) {
+				refreshPages(); // the arrows take some width, so the pages may have changed
+			}
+		}
+	}
+
+
+	/**
+	 * Customized build: turns the fixed pages on or off. They are for the Pinyin, where the sounds row and the
+	 * page arrows are shown. Must be called before the words are set.
+	 */
+	public void setPaged(boolean yes) {
+		if (paged != yes) {
+			paged = yes;
+			pagesDirty = true;
+			shownPage = -1;
+			if (mSuggestionsAdapter != null && !yes) {
+				mSuggestionsAdapter.setWindow(0, -1);
+			}
+		}
+	}
+
+
+	/**
+	 * Customized build: called every time the selected word changes by scrolling. The Pinyin row uses it to
+	 * highlight the sound of the selected word.
+	 */
+	public void setOnSelectionChanged(@Nullable Runnable listener) {
+		onSelectionChanged = listener;
+	}
+
+
+	private void notifySelectionChanged() {
+		if (onSelectionChanged != null) {
+			onSelectionChanged.run();
 		}
 	}
 
@@ -422,8 +481,15 @@ public class SuggestionsBar {
 		}
 
 		mSuggestionsAdapter.resetItems(selectedIndex);
-		if (isVisible && selectedIndex > 0) {
-			mView.scrollToPosition(selectedIndex);
+		pagesDirty = true;
+		if (isPaged()) {
+			showSelectedPage();
+		} else {
+			shownPage = -1;
+			mSuggestionsAdapter.setWindow(0, -1);
+			if (isVisible && selectedIndex > 0) {
+				mView.scrollToPosition(selectedIndex);
+			}
 		}
 
 		updatePageArrows();
@@ -487,6 +553,14 @@ public class SuggestionsBar {
 			return;
 		}
 
+		if (isPaged()) {
+			ensurePages();
+			final int page = pageOf(selectedIndex);
+			selectedIndex = pageStarts.get(page + 1 < pageStarts.size() ? page + 1 : 0);
+			scrollToSelected();
+			return;
+		}
+
 		final int first = containsStem() ? 1 : 0;
 		final int last = visibleSuggestions.size() - 1;
 		final int target = selectedIndex >= last ? first : Math.min(selectedIndex + SUGGESTIONS_PAGE_SIZE, last);
@@ -508,6 +582,11 @@ public class SuggestionsBar {
 			return false;
 		}
 
+		if (isPaged()) {
+			ensurePages();
+			return pageOf(selectedIndex) > 0;
+		}
+
 		final int first = containsStem() ? 1 : 0;
 		return selectedIndex - first >= SUGGESTIONS_PAGE_SIZE;
 	}
@@ -521,12 +600,157 @@ public class SuggestionsBar {
 			return false;
 		}
 
+		if (isPaged()) {
+			selectedIndex = pageStarts.get(pageOf(selectedIndex) - 1);
+			scrollToSelected();
+			return true;
+		}
+
 		final int first = containsStem() ? 1 : 0;
 		final int target = Math.max(selectedIndex - SUGGESTIONS_PAGE_SIZE, first);
 
 		calculateScrollIndex(target - selectedIndex);
 		scrollToSelected();
 		return true;
+	}
+
+
+	/******************************* FIXED PAGES *********************************/
+
+	/**
+	 * Customized build: true when the words are shown as fixed pages. The "stem" row is only for generated
+	 * words, which Pinyin does not have, so with a stem the normal scrolling bar is used.
+	 */
+	private boolean isPaged() {
+		return paged && mView != null && mSuggestionsAdapter != null && !containsStem() && !visibleSuggestions.isEmpty();
+	}
+
+
+	/**
+	 * Customized build: the width available for the words, in pixels. It is the width of the bar without the
+	 * space taken by the arrows (they are the padding of the bar, see PinyinBar).
+	 */
+	private int getPageWidth() {
+		if (mView == null) {
+			return 0;
+		}
+
+		final float density = mView.getResources().getDisplayMetrics().density;
+		int width = mView.getWidth();
+		if (width <= 0) {
+			// not laid out yet: use the screen, the layout listener will correct it as soon as the width is known
+			width = mView.getResources().getDisplayMetrics().widthPixels;
+		}
+
+		// a small safety margin, so that the last word of the page is never cut off
+		return Math.round(width - mView.getPaddingLeft() - mView.getPaddingRight() - 6 * density);
+	}
+
+
+	/**
+	 * Customized build: the width one word takes on the screen: the text, the padding at both sides and the separator.
+	 */
+	private float measureWord(@NonNull String word) {
+		final android.content.res.Resources resources = mView.getResources();
+		final float density = resources.getDisplayMetrics().density;
+		measurePaint.setTextSize(resources.getDimension(R.dimen.status_bar_text_size) * settings.getSuggestionFontScale());
+		return measurePaint.measureText(word) + 2 * resources.getDimension(R.dimen.main_small_suggestion_spacing_horizontal) + density;
+	}
+
+
+	/**
+	 * Customized build: cuts the words into pages. Every page takes as many words as fit in the width, so
+	 * two-character words give short pages and single characters give long ones. Every page has at least one word.
+	 */
+	private void computePages() {
+		pageStarts.clear();
+		pagesWidth = getPageWidth();
+		pagesDirty = false;
+
+		final int total = visibleSuggestions.size();
+		if (total == 0) {
+			return;
+		}
+
+		float used = 0;
+		for (int i = 0; i < total; i++) {
+			final float itemWidth = measureWord(visibleSuggestions.get(i));
+			if (i == 0 || used + itemWidth > pagesWidth) {
+				pageStarts.add(i);
+				used = 0;
+			}
+
+			used += itemWidth;
+		}
+	}
+
+
+	private void ensurePages() {
+		if (pagesDirty || pageStarts.isEmpty() || pagesWidth != getPageWidth()) {
+			computePages();
+		}
+	}
+
+
+	/**
+	 * Customized build: the page (starting from 0) the given word is on.
+	 */
+	private int pageOf(int index) {
+		int page = 0;
+		for (int i = 0; i < pageStarts.size(); i++) {
+			if (pageStarts.get(i) <= index) {
+				page = i;
+			} else {
+				break;
+			}
+		}
+
+		return page;
+	}
+
+
+	/**
+	 * Customized build: displays the page of the selected word, with the word highlighted.
+	 */
+	private void showSelectedPage() {
+		if (mView == null) {
+			return;
+		}
+
+		ensurePages();
+		if (pageStarts.isEmpty()) {
+			return;
+		}
+
+		selectedIndex = Math.max(0, Math.min(selectedIndex, visibleSuggestions.size() - 1));
+		shownPage = pageOf(selectedIndex);
+		final int start = pageStarts.get(shownPage);
+		final int end = shownPage + 1 < pageStarts.size() ? pageStarts.get(shownPage + 1) : visibleSuggestions.size();
+
+		mSuggestionsAdapter.setWindow(start, end);
+		mSuggestionsAdapter.setSelection(selectedIndex);
+		mView.scrollToPosition(0);
+	}
+
+
+	/**
+	 * Customized build: the width has changed (rotation, arrows, font): cut the pages again and keep the same word selected.
+	 * The arrows show the page numbers, and their width changes the width of the words, so this is done twice at most.
+	 */
+	private void refreshPages() {
+		if (!isPaged()) {
+			return;
+		}
+
+		pagesDirty = true;
+		showSelectedPage();
+		updatePageArrows();
+
+		if (pagesWidth != getPageWidth()) {
+			pagesDirty = true;
+			showSelectedPage();
+			updatePageArrows();
+		}
 	}
 
 
@@ -543,6 +767,11 @@ public class SuggestionsBar {
 	 * that are still hidden behind the "(...)" item.
 	 */
 	public int getPageCount() {
+		if (isPaged()) {
+			ensurePages();
+			return Math.max(1, pageStarts.size());
+		}
+
 		final int total = suggestions == null ? 0 : suggestions.size();
 		return Math.max(1, (total + SUGGESTIONS_PAGE_SIZE - 1) / SUGGESTIONS_PAGE_SIZE);
 	}
@@ -552,6 +781,11 @@ public class SuggestionsBar {
 	 * Customized build: the number of the page of the selected suggestion, starting from 1.
 	 */
 	public int getCurrentPage() {
+		if (isPaged()) {
+			ensurePages();
+			return pageOf(selectedIndex) + 1;
+		}
+
 		final int page = Math.max(0, selectedIndex - getFirstIndex()) / SUGGESTIONS_PAGE_SIZE + 1;
 		return Math.min(page, getPageCount());
 	}
@@ -607,6 +841,13 @@ public class SuggestionsBar {
 			return false;
 		}
 
+		if (isPaged()) {
+			ensurePages();
+			selectedIndex = pageStarts.get(pageStarts.size() - 1);
+			scrollToSelected();
+			return true;
+		}
+
 		showHiddenSuggestions();
 
 		final int first = getFirstIndex();
@@ -627,6 +868,18 @@ public class SuggestionsBar {
 	public boolean scrollToSuggestionPageStep(int direction) {
 		if (visibleSuggestions.size() <= 1 || direction == 0) {
 			return false;
+		}
+
+		if (isPaged()) {
+			ensurePages();
+			final int pagedTarget = pageOf(selectedIndex) + (direction > 0 ? 1 : -1);
+			if (pagedTarget < 0 || pagedTarget >= pageStarts.size()) {
+				return false;
+			}
+
+			selectedIndex = pageStarts.get(pagedTarget);
+			scrollToSelected();
+			return true;
 		}
 
 		final int first = getFirstIndex();
@@ -669,8 +922,23 @@ public class SuggestionsBar {
 			return;
 		}
 
+		if (isPaged()) {
+			// the pages are fixed: switch the page when the selection has left it, then just move the highlight
+			ensurePages();
+			if (pageOf(selectedIndex) != shownPage) {
+				showSelectedPage();
+			} else {
+				mSuggestionsAdapter.setSelection(selectedIndex);
+			}
+
+			updatePageArrows();
+			notifySelectionChanged();
+			return;
+		}
+
 		mSuggestionsAdapter.setSelection(selectedIndex);
 		updatePageArrows();
+		notifySelectionChanged();
 
 		if (settings.getSuggestionScrollingDelay() > 0) {
 			displayHandler.removeCallbacksAndMessages(null);

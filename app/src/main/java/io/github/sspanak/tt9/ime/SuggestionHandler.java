@@ -165,6 +165,8 @@ abstract public class SuggestionHandler extends TypingHandler {
 		// Customized build: the keypad-only abc mode of Pinyin / Japanese types plain Latin letters, so the letter
 		// must be visible in the field, like in English. Only the transcribed predictive modes stay hidden.
 		textField.setComposingForLanguage(mLanguage != null && mLanguage.isTranscribed() && !InputModeKind.isABC(mInputMode));
+		// Customized build: with the Pinyin row, the words are shown as fixed pages that fit the width of the bar
+		suggestionOps.setPaged(suggestionOps.hasSoundRow() && mInputMode.getSoundRow() != null);
 		suggestionOps.set(suggestions, mInputMode.getRecommendedSuggestionIdx(), mInputMode.containsGeneratedSuggestions());
 		suggestionOps.setSoundRow(mInputMode.getSoundRow(), mInputMode.getSoundRowSelected(), mInputMode.isSelectingSound());
 

@@ -141,6 +141,7 @@ public class SuggestionOps {
 
 		setVisibility(settings, clipStrings.isEmpty(), true);
 		if (suggestionBar != null) {
+			suggestionBar.setPaged(false);
 			suggestionBar.setMany(clipStrings, 0, false);
 		}
 	}
@@ -185,6 +186,26 @@ public class SuggestionOps {
 	public void flashArrow(boolean left) {
 		if (suggestionBar != null) {
 			suggestionBar.flashArrow(left);
+		}
+	}
+
+
+	/**
+	 * Customized build: fixed pages of words (instead of a scrolling row), used together with the Pinyin row.
+	 */
+	public void setPaged(boolean yes) {
+		if (suggestionBar != null) {
+			suggestionBar.setPaged(yes);
+		}
+	}
+
+
+	/**
+	 * Customized build: runs every time the selected word changes by scrolling or by a page jump.
+	 */
+	public void setOnSelectionChanged(@Nullable Runnable listener) {
+		if (suggestionBar != null) {
+			suggestionBar.setOnSelectionChanged(listener);
 		}
 	}
 

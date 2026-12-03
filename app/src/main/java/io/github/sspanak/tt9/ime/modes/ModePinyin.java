@@ -17,6 +17,7 @@ import io.github.sspanak.tt9.ime.modes.predictions.IdeogramPredictions;
 import io.github.sspanak.tt9.languages.Language;
 import io.github.sspanak.tt9.languages.LanguageKind;
 import io.github.sspanak.tt9.preferences.settings.SettingsStore;
+import io.github.sspanak.tt9.util.Logger;
 import io.github.sspanak.tt9.util.chars.Characters;
 
 public class ModePinyin extends ModeIdeograms {
@@ -232,7 +233,16 @@ public class ModePinyin extends ModeIdeograms {
 		}
 
 		final String sound = ((IdeogramPredictions) predictions).getSoundOfWord(index, word);
-		final int newIdx = sound.isEmpty() ? -1 : sounds.indexOf(sound);
+		int newIdx = -1;
+		for (int i = 0; i < sounds.size() && !sound.isEmpty(); i++) {
+			if (sounds.get(i).equalsIgnoreCase(sound)) {
+				newIdx = i;
+				break;
+			}
+		}
+
+		Logger.d("tt9/pinyin", "follow: word=" + word + " index=" + index + " sound=" + sound + " newIdx=" + newIdx + " oldIdx=" + soundIdx + " sounds=" + sounds);
+
 		if (newIdx < 0 || newIdx == soundIdx) {
 			return false;
 		}

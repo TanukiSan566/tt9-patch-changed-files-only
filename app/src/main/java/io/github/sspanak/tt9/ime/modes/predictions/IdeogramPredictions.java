@@ -288,17 +288,51 @@ public class IdeogramPredictions extends WordPredictions {
 	 */
 	@NonNull
 	public String getSoundOfWord(int index, @NonNull String word) {
-		if (index >= 0 && index < transcriptions.size() && transcriptions.get(index).endsWith(word)) {
-			return stripNativeWord(transcriptions.get(index));
+		if (word.isEmpty()) {
+			return "";
 		}
 
-		for (String entry : transcriptions) {
-			if (entry.endsWith(word)) {
-				return stripNativeWord(entry);
+		// A word can have several readings, e.g. "行" XING / HANG, and then it is in the list several times.
+		// The 1st shown copy gets the 1st reading, the 2nd copy gets the 2nd one, and so on.
+		int occurrence = 0;
+		if (index >= 0 && index < words.size() && word.equals(words.get(index))) {
+			for (int i = 0; i < index; i++) {
+				if (word.equals(words.get(i))) {
+					occurrence++;
+				}
 			}
 		}
 
-		return "";
+		String first = "";
+		int seen = 0;
+		for (String entry : transcriptions) {
+			if (!word.equals(getNativePart(entry))) {
+				continue;
+			}
+
+			final String sound = stripNativeWord(entry);
+			if (first.isEmpty()) {
+				first = sound;
+			}
+
+			if (seen == occurrence) {
+				return sound;
+			}
+
+			seen++;
+		}
+
+		return first;
+	}
+
+
+	/**
+	 * Customized build: the word without its transcription: "FA发" -> "发".
+	 */
+	@NonNull
+	private String getNativePart(@NonNull String entry) {
+		final int firstNative = TextTools.lastIndexOfLatin(entry) + 1;
+		return firstNative < 1 || firstNative >= entry.length() ? entry : entry.substring(firstNative);
 	}
 
 

@@ -31,6 +31,12 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 	private int selectedIndex = 0;
 	private boolean selectionVisible = true;
 
+	// Customized build: the adapter can show only a "page" of the list: the items from windowStart to windowEnd
+	// (exclusive). windowEnd < 0 means the whole list. The positions given to the click handlers and to
+	// setSelection() are always indexes of the whole list, not positions inside the page.
+	private int windowStart = 0;
+	private int windowEnd = -1;
+
 
 	public SuggestionsAdapter(Context context, @NonNull Consumer<Integer> onItemClick, @NonNull Consumer<Integer> onItemLongClick, int layout, int textViewResourceId, List<String> suggestions) {
 		this.onItemClick = onItemClick;
@@ -51,17 +57,28 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 
 	@Override
 	public void onBindViewHolder(ViewHolder holder, int position) {
-		SpannableString scaledText = new SpannableString(mSuggestions.get(position));
+		final int index = position + windowStart;
+		if (index < 0 || index >= mSuggestions.size()) {
+			holder.suggestionItem.setText("");
+			holder.suggestionItem.setTag(-1);
+			return;
+		}
+
+		SpannableString scaledText = new SpannableString(mSuggestions.get(index));
 		scaledText.setSpan(new RelativeSizeSpan(textSize), 0, scaledText.length(), 0);
 		holder.suggestionItem.setText(scaledText);
 
-		holder.suggestionItem.setTag(position);
-		final boolean isSelected = selectionVisible && selectedIndex == position;
+		holder.suggestionItem.setTag(index);
+		final boolean isSelected = selectionVisible && selectedIndex == index;
 		holder.suggestionItem.setTextColor(isSelected ? colorHighlight : colorDefault);
 		holder.suggestionItem.setBackgroundColor(isSelected ? backgroundHighlight : Color.TRANSPARENT);
-		holder.suggestionItem.setOnClickListener(v -> onItemClick.accept((int) v.getTag()));
+		holder.suggestionItem.setOnClickListener(v -> {
+			final int tag = (int) v.getTag();
+			if (tag >= 0) onItemClick.accept(tag);
+		});
 		holder.suggestionItem.setOnLongClickListener(v -> {
-			onItemLongClick.accept((int) v.getTag());
+			final int tag = (int) v.getTag();
+			if (tag >= 0) onItemLongClick.accept(tag);
 			return true;
 		});
 	}
@@ -69,7 +86,20 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 
 	@Override
 	public int getItemCount() {
-		return mSuggestions.size();
+		final int end = windowEnd < 0 ? mSuggestions.size() : Math.min(windowEnd, mSuggestions.size());
+		return Math.max(0, end - windowStart);
+	}
+
+
+	/**
+	 * Customized build: shows only the items from "start" to "end" (exclusive). An "end" below zero shows everything
+	 * from "start" on.
+	 */
+	@SuppressLint("NotifyDataSetChanged")
+	public void setWindow(int start, int end) {
+		windowStart = Math.max(0, start);
+		windowEnd = end;
+		notifyDataSetChanged();
 	}
 
 
@@ -86,8 +116,17 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 
 
 	public void setSelection(int newIndex) {
-		notifyItemChanged(selectedIndex);
-		notifyItemChanged(selectedIndex = newIndex);
+		notifyIfShown(selectedIndex);
+		selectedIndex = newIndex;
+		notifyIfShown(selectedIndex);
+	}
+
+
+	private void notifyIfShown(int index) {
+		final int position = index - windowStart;
+		if (position >= 0 && position < getItemCount()) {
+			notifyItemChanged(position);
+		}
 	}
 
 
